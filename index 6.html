@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Тайный Санта 🎅</title>
+<style>
+  :root{--red:#c62839;--dark:#7a1020;--green:#1f6b4a;--cream:#fff8ee;--gold:#f2b84b}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;font-family:'Segoe UI',system-ui,sans-serif;color:#3a1a1a;
+    background:radial-gradient(circle at 20% 10%,#e8485a 0,#b91c30 45%,#7a1020 100%);
+    display:flex;justify-content:center;padding:20px}
+  .snow{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+  .snow i{position:absolute;top:-20px;color:#fff;opacity:.8;animation:fall linear infinite;font-style:normal}
+  @keyframes fall{to{transform:translateY(110vh) rotate(360deg)}}
+  .card{position:relative;width:100%;max-width:460px;background:var(--cream);border-radius:24px;padding:28px 22px;
+    box-shadow:0 20px 50px rgba(0,0,0,.35);margin:auto;border:4px solid var(--gold)}
+  h1{margin:0 0 6px;text-align:center;color:var(--red);font-size:28px}
+  .sub{text-align:center;margin:0 0 20px;color:#7b5a52}
+  .budget{background:var(--green);color:#fff;border-radius:14px;padding:10px 14px;text-align:center;font-weight:600;margin-bottom:18px}
+  input,textarea{width:100%;padding:13px 14px;border:2px solid #e6cfc0;border-radius:12px;font-size:16px;font-family:inherit;background:#fff;outline:none}
+  input:focus,textarea:focus{border-color:var(--red)}
+  textarea{min-height:110px;resize:vertical}
+  button{width:100%;margin-top:12px;padding:14px;border:0;border-radius:12px;font-size:17px;font-weight:700;color:#fff;
+    background:linear-gradient(135deg,#e04a5c,var(--dark));cursor:pointer}
+  button:active{transform:scale(.98)}
+  button.ghost{background:#eadccd;color:#5a3a30}
+  .err{color:#b00020;margin-top:10px;text-align:center;min-height:20px;font-size:15px}
+  .hidden{display:none}
+  .gift{text-align:center;padding:22px 10px;background:#fff;border-radius:18px;border:2px dashed var(--red);margin:14px 0}
+  .gift .lbl{color:#7b5a52;font-size:15px}
+  .gift .name{font-size:34px;font-weight:800;color:var(--red);margin-top:6px;word-break:break-word}
+  .box{background:#fff;border-radius:14px;padding:14px;margin-top:14px;border:2px solid #f0e0d2}
+  .box h3{margin:0 0 8px;font-size:16px;color:var(--green)}
+  .wish{white-space:pre-wrap;line-height:1.5}
+  .muted{color:#9a8279;font-style:italic}
+  .ok{color:var(--green);font-weight:600;text-align:center;min-height:20px;margin-top:8px}
+  .warn{background:#fff3cd;border-radius:10px;padding:8px 10px;font-size:13px;margin-top:12px}
+</style>
+</head>
+<body>
+<div class="snow" id="snow"></div>
+<div class="card">
+  <h1>🎅 Тайный Санта</h1>
+  <p class="sub">Жаңа жыл сыйлығы 🎁</p>
+  <div class="budget">💰 Сыйлық бюджеті: 5000 ₸</div>
+
+  <!-- LOGIN -->
+  <div id="loginView">
+    <input id="nameInput" placeholder="Толық атыңды жаз" autocomplete="off">
+    <button id="loginBtn">Кіру</button>
+    <div class="err" id="err"></div>
+  </div>
+
+  <!-- RESULT -->
+  <div id="resultView" class="hidden">
+    <p class="sub" id="hello"></p>
+    <div id="revealWrap">
+      <button id="revealBtn">🎁 Кімге сыйлық беретінімді көрсет</button>
+    </div>
+    <div id="giftWrap" class="hidden">
+      <div class="gift"><div class="lbl">Сен сыйлық бересің:</div><div class="name" id="target"></div></div>
+      <div class="box">
+        <h3>🎯 <span id="targetName"></span> қалаулары (Wish list)</h3>
+        <div class="wish" id="targetWish"></div>
+      </div>
+      <p class="sub" style="margin-top:12px">Бюджет: 5000 ₸ 💰 · Құпия сақта 🤫</p>
+    </div>
+
+    <div class="box">
+      <h3>✍️ Менің қалауларым (Wish list)</h3>
+      <textarea id="myWish" placeholder="Не сыйлағанын қалайсың? Мысалы: жұмсақ плед, ыдыс-аяқ, косметика, кітап..."></textarea>
+      <button id="saveWish">Сақтау</button>
+      <div class="ok" id="saveMsg"></div>
+      <div class="warn">Сені кім шығарса, дәл сол адам ғана осы тізімді көреді.</div>
+    </div>
+    <button class="ghost" id="logout">Шығу</button>
+  </div>
+</div>
+
+<script>
+/* ================== БАПТАУЛАР ================== */
+// Firebase Realtime Database сілтемесі (wish list ортақ сақталуы үшін).
+// Мысалы: "https://my-santa-default-rtdb.firebaseio.com"  (соңында / болмасын)
+const DB_URL = "";
+
+/* ================== ДЕРЕКТЕР (шифрланған) ================== */
+const NAMES = ["Аружан", "Ханшайым", "Шұғыла", "Балжан", "Зарина", "Еркежан", "Лаура", "Адия", "Ақнұр", "Мерей", "Гүлім", "Балнұр", "Әли", "Аяулы", "Дильназ", "Шырай", "Ақерке.Қ", "Алтынай", "Ақерке.Ж", "Еркетаң", "Шаттық", "Айдана"];
+const MAP = {"bd3103d0": "AwkCIAAFASgBOw==", "33cfe4d1": "ABgAKgIuAzoBOwAA", "f04ceb7f": "ARgAKgImAAsAAQAF/1pI", "ca805eca": "ACcCKwE1ATgABwAF", "4faf37aa": "ACIBMAE6AA0ACwAAAAo=", "0741246b": "ACEBOAABATkACwAAAAo=", "4758a99f": "ABwACAE5AA4BNgIr", "705e0787": "AS0AAAE/AAoBOwIiAAMADA==", "4b5daa9a": "ARUBPwE+ATMBOw==", "910c2c98": "ACUADwE5AA4ACQAAAyw=", "7a48d80a": "ACQBMAABAAgDMwEw", "81945504": "ABkBOwE7AA0CCA==", "10355592": "ARgACwADAAYACQE1", "14682ead": "ACADGwE2ATYACgAI/mBH", "6f7b525b": "ACACIAE3AAsABwAFAA8=", "84098faf": "ACsACwABAAsADQ==", "749dde9d": "ACoAAAE4ATYAAAAG", "49c630b2": "ACICHwAAASAADA==", "f9015bb9": "ACMCGwADABk=", "071e01f5": "ACwAAQE4AToACQ==", "0a0cd81f": "ACwADAE0AAUABAAM", "ad75ad8d": "AygAAgAM"};
+
+/* ================== КӨМЕКШІ ФУНКЦИЯЛАР ================== */
+const norm = s => s.toLowerCase().replace(/[\s.\-_]/g,'');
+function hash(s){
+  let h = 0x811c9dc5;
+  const b = new TextEncoder().encode(s);
+  for (const x of b){ h ^= x; h = Math.imul(h, 0x01000193) >>> 0; }
+  return h.toString(16).padStart(8,'0');
+}
+function decrypt(b64, key){
+  const bin = atob(b64), k = new TextEncoder().encode(key), out = new Uint8Array(bin.length);
+  for (let i=0;i<bin.length;i++) out[i] = bin.charCodeAt(i) ^ k[i % k.length];
+  return new TextDecoder().decode(out);
+}
+const $ = id => document.getElementById(id);
+
+// Қар
+(function(){const s=$('snow');for(let i=0;i<30;i++){const e=document.createElement('i');e.textContent='❄';
+ e.style.left=Math.random()*100+'%';e.style.fontSize=(10+Math.random()*16)+'px';
+ e.style.animationDuration=(6+Math.random()*8)+'s';e.style.animationDelay=(-Math.random()*10)+'s';s.appendChild(e);}})();
+
+/* ================== WISH LIST САҚТАУ ================== */
+async function saveWish(id, text){
+  localStorage.setItem('wish_'+id, text);
+  if(!DB_URL) return false;
+  const r = await fetch(DB_URL+'/wishes/'+id+'.json',{method:'PUT',body:JSON.stringify({t:text,ts:Date.now()})});
+  if(!r.ok) throw new Error('db');
+  return true;
+}
+async function loadWish(id){
+  if(!DB_URL) return null;
+  try{
+    const r = await fetch(DB_URL+'/wishes/'+id+'.json');
+    const d = await r.json();
+    return d && d.t ? d.t : '';
+  }catch(e){ return null; }
+}
+
+/* ================== НЕГІЗГІ ЛОГИКА ================== */
+let me = null, myId = null;
+
+function findName(input){
+  const n = norm(input.trim());
+  if(!n) return {err:'Атыңды жаз 🙂'};
+  if(n === 'ақерке') return {err:'Ақерке екеу: "Ақерке.Қ" немесе "Ақерке.Ж" деп жаз'};
+  const hit = NAMES.find(x => norm(x) === n);
+  if(!hit) return {err:'Мұндай есім тізімде жоқ. Атыңды дұрыс жазғаныңа көз жеткіз.'};
+  return {name:hit};
+}
+
+async function enter(name){
+  me = name; myId = hash(norm(name));
+  localStorage.setItem('santa_me', name);
+  $('loginView').classList.add('hidden');
+  $('resultView').classList.remove('hidden');
+  $('hello').textContent = 'Сәлем, ' + name + '! 👋';
+  $('giftWrap').classList.add('hidden');
+  $('revealWrap').classList.remove('hidden');
+  const saved = localStorage.getItem('wish_'+myId);
+  if(saved) $('myWish').value = saved;
+  const remote = await loadWish(myId);
+  if(remote) $('myWish').value = remote;
+}
+
+$('loginBtn').onclick = () => {
+  const r = findName($('nameInput').value);
+  if(r.err){ $('err').textContent = r.err; return; }
+  $('err').textContent = '';
+  enter(r.name);
+};
+$('nameInput').addEventListener('keydown', e => { if(e.key==='Enter') $('loginBtn').click(); });
+
+$('revealBtn').onclick = async () => {
+  const target = decrypt(MAP[myId], norm(me));
+  $('target').textContent = target;
+  $('targetName').textContent = target;
+  $('revealWrap').classList.add('hidden');
+  $('giftWrap').classList.remove('hidden');
+  $('targetWish').innerHTML = '<span class="muted">Жүктелуде...</span>';
+  const w = await loadWish(hash(norm(target)));
+  const el = $('targetWish');
+  if(w === null) el.innerHTML = '<span class="muted">Wish list қазір қолжетімсіз.</span>';
+  else if(!w) el.innerHTML = '<span class="muted">Ол әзірге қалауларын жазған жоқ. Кейінірек қайта кір 🙂</span>';
+  else el.textContent = w;
+};
+
+$('saveWish').onclick = async () => {
+  const t = $('myWish').value.trim();
+  try{
+    const shared = await saveWish(myId, t);
+    $('saveMsg').textContent = shared ? '✅ Сақталды! Санта көре алады' : '⚠️ Тек осы құрылғыда сақталды';
+  }catch(e){ $('saveMsg').textContent = '❌ Сақтау мүмкін болмады, қайта көр'; }
+};
+
+$('logout').onclick = () => {
+  localStorage.removeItem('santa_me'); me=null;
+  $('resultView').classList.add('hidden'); $('loginView').classList.remove('hidden');
+  $('nameInput').value=''; $('saveMsg').textContent='';
+};
+
+// Бұрын кірген болса — автоматты түрде сол есімді көрсету
+const prev = localStorage.getItem('santa_me');
+if(prev && NAMES.includes(prev)) enter(prev);
+</script>
+</body>
+</html>
